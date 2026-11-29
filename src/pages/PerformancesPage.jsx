@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react';
 import { getModelCatalog } from '../api/modelInfo.js';
 
 const scoreLabels = [
-  ['accuracy', 'Exactitude'],
-  ['precision', 'Précision · classe 1'],
-  ['recall', 'Sensibilité · classe 1'],
-  ['specificity', 'Spécificité · classe 0'],
-  ['f1', 'Score F1 · classe 1'],
-  ['roc_auc', 'Aire sous la courbe ROC'],
+  ['accuracy', 'Exactitude (Accuracy)'],
+  ['precision', 'Précision (Precision)'],
+  ['recall', 'Sensibilité / rappel (Recall)'],
+  ['f1', 'Score F1 (F1-score)'],
 ];
 
 const percent = new Intl.NumberFormat('fr-FR', {
@@ -81,13 +79,14 @@ function ModelInfoView({ info }) {
     <div>
       <section className="mt-8" aria-labelledby="release-title">
         <h2 id="release-title" className="text-2xl font-bold">Détail de la version évaluée</h2>
+        {info.evidence_kind === 'evaluation_report' && <p className="mt-3 rounded-lg bg-surface p-4 text-sm leading-6 text-muted">Rapport d’évaluation publié par l’équipe. Aucun pipeline sauvegardé n’est associé à cette fiche ; ce modèle n’est pas utilisé pour les simulations.</p>}
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="ui-card"><dt className="text-sm text-muted">Version</dt><dd className="mt-2 font-bold">{info.model_version}</dd></div>
           <div className="ui-card"><dt className="text-sm text-muted">Modèle</dt><dd className="mt-2 font-bold">{info.model_name}</dd></div>
           <div className="ui-card sm:col-span-2"><dt className="text-sm text-muted">Jeu de données</dt><dd className="mt-2 font-bold">{info.dataset}</dd></div>
           <div className="ui-card sm:col-span-2">
-            <dt className="text-sm text-muted">Empreinte SHA-256 de l’artefact</dt>
-            <dd className="mt-2 break-all font-mono text-xs">{info.artifact_sha256}</dd>
+            <dt className="text-sm text-muted">{info.evidence_kind === 'evaluation_report' ? 'Empreinte SHA-256 de la fiche vérifiée' : 'Empreinte SHA-256 de l’artefact'}</dt>
+            <dd className="mt-2 break-all font-mono text-xs">{info.artifact_sha256 ?? info.evidence_sha256}</dd>
           </div>
         </dl>
       </section>
@@ -121,7 +120,9 @@ function ModelInfoView({ info }) {
         />
         <ScoreSection
           title="Test final réservé"
-          description={evaluation.test_samples + ' profils gardés à l’écart de l’entraînement.'}
+          description={Object.values(evaluation.test_metrics).every(value => value === null)
+            ? evaluation.test_samples + ' profils réservés ; leur évaluation n’a pas été fournie dans ce rapport.'
+            : evaluation.test_samples + ' profils gardés à l’écart de l’entraînement.'}
           scores={evaluation.test_metrics}
         />
         <ConfusionMatrix matrix={evaluation.confusion_matrix} testSamples={evaluation.test_samples} target={info.target} />
@@ -145,7 +146,7 @@ function ModelInfoView({ info }) {
 function ModelCatalogView({ catalog }) {
   const [selectedVersion, setSelectedVersion] = useState(catalog.active_model_version);
   const info = catalog.models.find(model => model.model_version === selectedVersion) ?? catalog.models[0];
-  const names = { RandomForestClassifier: 'Random Forest', XGBClassifier: 'XGBoost' };
+  const names = { RandomForestClassifier: 'Random Forest', XGBClassifier: 'XGBoost', SVC: 'SVM RBF', LogisticRegression: 'Régression logistique' };
   const active = catalog.models.find(model => model.model_version === catalog.active_model_version);
   return (
     <>
@@ -158,13 +159,17 @@ function ModelCatalogView({ catalog }) {
         <p className="mt-2 text-sm leading-6 text-muted">
           Les moyennes de validation croisée et les résultats du test réservé sont distincts.
           Quelques erreurs changent sensiblement les scores sur ce petit test ; aucun gagnant n’est désigné automatiquement.
-          SVM et régression logistique seront ajoutés lorsque leurs exports seront validés.
+          Les scores CV du SVM ont servi à sélectionner ses hyperparamètres. La régression logistique dispose de scores CV et de test publiés.
         </p>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[42rem] border-collapse text-left text-sm tabular-nums">
-            <caption className="sr-only">Scores des versions vérifiées, consultation sans changement du modèle actif</caption>
+        {[['cv_metrics', 'Validation croisée (CV)'], ['test_metrics', 'Test final réservé']].map(([scoreGroup, title]) => (
+        <div key={scoreGroup} className="mt-6">
+          <h3 className="text-xl font-bold">{title}</h3>
+          <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[48rem] border-collapse text-left text-sm tabular-nums">
+            <caption className="sr-only">{title} : scores des versions vérifiées, consultation sans changement du modèle actif</caption>
             <thead><tr className="border-b border-line">
-              {['Modèle / version', 'Exactitude CV', 'Exactitude test', 'Sensibilité test', 'Spécificité test'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}
+              <th scope="col" className="p-3">Modèle / version</th>
+              {scoreLabels.map(([key, label]) => <th key={key} scope="col" className="p-3">{label}</th>)}
             </tr></thead>
             <tbody>{catalog.models.map(model => (
               <tr key={model.model_version} className="border-b border-line">
@@ -172,15 +177,15 @@ function ModelCatalogView({ catalog }) {
                   <span className="block font-bold">{names[model.model_name] ?? model.model_name}</span>
                   <span className="block text-xs text-muted">{model.model_version}</span>
                   <span className="mt-1 block text-xs font-bold text-brand">{model.model_version === catalog.active_model_version ? 'Utilisé pour les simulations' : 'Comparaison uniquement'}</span>
+                  {model.evidence_kind === 'evaluation_report' && <span className="block text-xs text-muted">Rapport publié · sans pipeline exporté</span>}
                 </th>
-                <td className="p-3">{formatScore(model.evaluation.cv_metrics.accuracy)}</td>
-                <td className="p-3">{formatScore(model.evaluation.test_metrics.accuracy)}</td>
-                <td className="p-3">{formatScore(model.evaluation.test_metrics.recall)}</td>
-                <td className="p-3">{formatScore(model.evaluation.test_metrics.specificity)}</td>
+                {scoreLabels.map(([key]) => <td key={key} className="p-3">{formatScore(model.evaluation[scoreGroup][key] ?? null)}</td>)}
               </tr>
             ))}</tbody>
           </table>
+          </div>
         </div>
+        ))}
         <label htmlFor="modele-detail" className="mt-6 block text-sm font-bold">Consulter le détail d’un modèle</label>
         <select id="modele-detail" value={info.model_version} onChange={event => setSelectedVersion(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-line bg-white p-3 sm:max-w-md">
           {catalog.models.map(model => <option key={model.model_version} value={model.model_version}>{names[model.model_name] ?? model.model_name} · {model.model_version}</option>)}

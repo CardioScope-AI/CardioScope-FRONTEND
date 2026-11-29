@@ -14,10 +14,19 @@ function hasScores(value, keys) {
   return isRecord(value) && keys.every(key => Object.hasOwn(value, key) && isScore(value[key]));
 }
 
-export function isModelInfo(value) {
+function isHash(value) {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
+export function isModelInfo(value, allowReport = false) {
+  if (!isRecord(value)) return false;
+  const evidenceValid = value.evidence_kind === 'evaluation_report'
+    ? allowReport && value.artifact_sha256 === null && isHash(value.evidence_sha256)
+      && ['SVC', 'LogisticRegression'].includes(value.model_name)
+    : (value.evidence_kind === undefined || value.evidence_kind === 'model_release') && isHash(value.artifact_sha256);
   if (!isRecord(value) || value.schema_version !== 1
       || typeof value.model_version !== 'string' || !value.model_version.trim()
-      || !/^[0-9a-f]{64}$/.test(value.artifact_sha256)
+      || !evidenceValid
       || typeof value.model_name !== 'string' || !value.model_name.trim()
       || typeof value.dataset !== 'string' || !value.dataset.trim()
       || !Array.isArray(value.features) || value.features.length !== 13
@@ -92,10 +101,10 @@ export function getModelInfo(options) {
 
 export function isModelCatalog(value) {
   if (!isRecord(value) || value.schema_version !== 1 || !Array.isArray(value.models)
-      || value.models.length < 1 || !value.models.every(isModelInfo)) return false;
+      || value.models.length < 1 || !value.models.every(model => isModelInfo(model, true))) return false;
   const versions = value.models.map(info => info.model_version);
   return new Set(versions).size === versions.length
-    && versions.includes(value.active_model_version);
+    && value.models.some(model => model.model_version === value.active_model_version && isModelInfo(model));
 }
 
 export function getModelCatalog(options) {

@@ -4,6 +4,19 @@ import { predict, PredictionError } from '../src/api/prediction.js';
 
 const originalFetch = globalThis.fetch;
 
+test('ne soumet pas de simulation si la récupération CSRF échoue', async () => {
+  for (const [body, status] of [[{}, 200], [{}, 503]]) {
+    let calls = 0;
+    globalThis.fetch = async url => {
+      calls++;
+      assert.equal(url, '/api/admin/csrf');
+      return Response.json(body, { status });
+    };
+    await assert.rejects(predict({}), PredictionError);
+    assert.equal(calls, 1);
+  }
+});
+
 afterEach(() => {
   globalThis.fetch = originalFetch;
 });

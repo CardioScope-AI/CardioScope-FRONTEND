@@ -35,7 +35,7 @@ export default function SimulationResult({ prediction, profile, illustrative = f
   return (
     <section aria-labelledby="result-title">
       <h1 id="result-title" ref={titleRef} tabIndex={-1} className="text-3xl font-bold">Résultat de la simulation</h1>
-      <p className="mt-2 text-sm text-muted">{illustrative ? 'Aperçu de développement · Réponse simulée, aucun modèle appelé' : 'Classification du profil fictif avec Random Forest'}</p>
+      <p className="mt-2 text-sm text-muted">{illustrative ? 'Aperçu de développement · Réponse simulée, aucun modèle appelé' : 'Classification du profil fictif par le modèle actif'}</p>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="ui-card p-6 sm:p-7">
           <p className="inline-block rounded-lg bg-brand-soft px-3 py-2 text-xs font-bold uppercase text-brand">{illustrative ? 'Résultat illustratif' : 'Résultat du modèle'}</p>
