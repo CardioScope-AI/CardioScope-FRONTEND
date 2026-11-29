@@ -43,7 +43,7 @@ export function createSimulationPdf({ prediction, profile, illustrative = false,
   text(illustrative ? 'Aperçu illustratif de simulation' : 'Résultat de la simulation', { size: 20, bold: true, gap: 4 });
   text(`Exporté le ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(exportedAt)} UTC`, { size: 9, color: colors.muted });
   if (illustrative) text('RÉPONSE SIMULÉE - aucun modèle ni API appelé.', { bold: true, color: colors.brand });
-  else text('Modèle : Random Forest - classification du profil fictif.', { color: colors.muted });
+  else text('Classification du profil fictif par le modele actif de CardioScope.', { color: colors.muted });
   y += 2;
   text(`Classe prédite ${prediction} : ${prediction === 0 ? 'absence' : 'présence'} selon les catégories du dataset.`, { size: 13, bold: true, color: colors.brand, gap: 5 });
   text('Profils fictifs uniquement. Ce résultat peut être erroné et ne constitue pas un diagnostic médical. Il ne prédit pas un risque à 5 ou 10 ans.', { size: 9, gap: 6 });

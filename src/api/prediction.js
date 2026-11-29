@@ -1,5 +1,5 @@
 import { simulationGroups } from '../data/simulationFields.js';
-import { getCsrfToken } from './auth.js';
+import { AuthError, getCsrfToken } from './auth.js';
 
 const knownFields = new Set(
   simulationGroups.flatMap(group =>
@@ -112,6 +112,9 @@ export async function predict(payload, { signal, timeoutMs = 15000 } = {}) {
     }
 
     if (error instanceof PredictionError) throw error;
+    if (error instanceof AuthError) {
+      throw new PredictionError(error.message, { status: error.status, cause: error });
+    }
 
     throw new PredictionError(
       'Prédiction indisponible. Réessayez.',

@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getModelInfo, getModelCatalog, ModelInfoError } from '../src/api/modelInfo.js';
+import { getModelInfo, getModelCatalog, isModelCatalog, ModelInfoError } from '../src/api/modelInfo.js';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -25,6 +25,21 @@ const info = {
   },
   limitations: ['Démonstrateur pédagogique ; pas un diagnostic.'],
 };
+
+test('catalogue : accepte quatre modèles et garde les scores logistiques manquants', async () => {
+  const report = { ...info, model_version: 'svm-report', model_name: 'SVC', artifact_sha256: null,
+    evidence_kind: 'evaluation_report', evidence_sha256: 'b'.repeat(64) };
+  const logistic = { ...report, model_version: 'lr-report', model_name: 'LogisticRegression',
+    evaluation: { ...info.evaluation, test_metrics: { accuracy: null, precision: null, recall: null, specificity: null, f1: null, roc_auc: null }, confusion_matrix: null } };
+  const catalog = { schema_version: 1, active_model_version: info.model_version,
+    models: [info, { ...info, model_version: 'xgb-v1', model_name: 'XGBClassifier' }, report, logistic] };
+  globalThis.fetch = async () => Response.json(catalog);
+  const data = await getModelCatalog();
+  assert.equal(data.models.length, 4);
+  assert.equal(data.models[3].evaluation.test_metrics.accuracy, null);
+  assert.equal(isModelCatalog({ ...catalog, active_model_version: logistic.model_version }), false);
+  assert.equal(isModelCatalog({ ...catalog, models: [info, { ...report, evidence_sha256: null }] }), false);
+});
 
 test('catalogue : charge deux modèles sans confondre version active et comparaison', async () => {
   const xgb = { ...info, model_name: 'XGBClassifier', model_version: 'xgb-cleveland-v1' };

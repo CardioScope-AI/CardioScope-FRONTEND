@@ -12,7 +12,7 @@ const emptyProfile = Object.fromEntries(
   simulationGroups.flatMap(group => group.fields.map(field => [field.name, ''])),
 );
 
-export default function SimulationPage() {
+export default function SimulationPage({ onSessionExpired }) {
   const [values, setValues] = useState(() => ({ ...emptyProfile }));
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -92,6 +92,10 @@ export default function SimulationPage() {
       }
     } catch (failure) {
       if (!controller.signal.aborted) {
+        if (failure.status === 401 && onSessionExpired) {
+          onSessionExpired();
+          return;
+        }
         setFieldErrors(failure.fieldErrors ?? {});
         setError(failure.message || 'Prédiction indisponible. Réessayez.');
       }
@@ -157,7 +161,7 @@ export default function SimulationPage() {
       {import.meta.env.DEV && (
         <details className="mt-7 rounded-xl border border-dashed border-brand p-4 text-sm">
           <summary className="cursor-pointer font-medium text-brand">Développement : aperçu du résultat</summary>
-          <p className="mt-3 text-muted">Réponses simulées pour vérifier l’affichage. Aucun appel à Random Forest ni à l’API. Les champs vides restent indiqués comme non renseignés.</p>
+          <p className="mt-3 text-muted">Réponses simulées pour vérifier l’affichage. Aucun appel au modèle ni à l’API. Les champs vides restent indiqués comme non renseignés.</p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button variant="secondary" disabled={loading} onClick={() => preview(0)}>Aperçu classe 0</Button>
             <Button variant="secondary" disabled={loading} onClick={() => preview(1)}>Aperçu classe 1</Button>
